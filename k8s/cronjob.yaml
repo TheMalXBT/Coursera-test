@@ -1,0 +1,45 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: coursera-scheduled-task
+  labels:
+    app: coursera
+    component: cronjob
+spec:
+  schedule: "0 */6 * * *"
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 1
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      template:
+        metadata:
+          labels:
+            app: coursera
+            component: cronjob
+        spec:
+          restartPolicy: OnFailure
+          containers:
+          - name: scheduled-task
+            image: coursera-app:latest
+            imagePullPolicy: Always
+            command: ["/app/entrypoint.sh"]
+            args: ["scheduler"]
+            env:
+            - name: LOG_LEVEL
+              valueFrom:
+                configMapKeyRef:
+                  name: coursera-config
+                  key: log_level
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: coursera-secrets
+                  key: database_url
+            resources:
+              requests:
+                memory: "64Mi"
+                cpu: "50m"
+              limits:
+                memory: "256Mi"
+                cpu: "200m"
