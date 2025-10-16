@@ -1,0 +1,54 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: coursera-listener
+  labels:
+    app: coursera
+    component: listener
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: coursera
+      component: listener
+  template:
+    metadata:
+      labels:
+        app: coursera
+        component: listener
+    spec:
+      containers:
+      - name: listener
+        image: coursera-app:latest
+        imagePullPolicy: Always
+        command: ["/app/entrypoint.sh"]
+        args: ["listener"]
+        env:
+        - name: LOG_LEVEL
+          valueFrom:
+            configMapKeyRef:
+              name: coursera-config
+              key: log_level
+        - name: QUEUE_URL
+          valueFrom:
+            secretKeyRef:
+              name: coursera-secrets
+              key: queue_url
+        - name: DATABASE_URL
+          valueFrom:
+            secretKeyRef:
+              name: coursera-secrets
+              key: database_url
+        resources:
+          requests:
+            memory: "64Mi"
+            cpu: "50m"
+          limits:
+            memory: "256Mi"
+            cpu: "200m"
+        volumeMounts:
+        - name: logs
+          mountPath: /app/logs
+      volumes:
+      - name: logs
+        emptyDir: {}

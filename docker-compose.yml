@@ -1,0 +1,84 @@
+version: '3.8'
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: coursera-app
+    ports:
+      - "8000:8000"
+    environment:
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
+      - SCHEDULER_ENABLED=${SCHEDULER_ENABLED:-true}
+      - LISTENER_ENABLED=${LISTENER_ENABLED:-true}
+      - DATABASE_URL=${DATABASE_URL:-sqlite:///data/app.db}
+    volumes:
+      - ./data:/app/data
+      - ./logs:/app/logs
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    networks:
+      - app-network
+
+  scheduler:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: coursera-scheduler
+    command: ["scheduler"]
+    environment:
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
+      - SCHEDULER_INTERVAL=${SCHEDULER_INTERVAL:-3600}
+      - DATABASE_URL=${DATABASE_URL:-sqlite:///data/app.db}
+    volumes:
+      - ./data:/app/data
+      - ./logs:/app/logs
+    restart: unless-stopped
+    depends_on:
+      - app
+    networks:
+      - app-network
+
+  listener:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: coursera-listener
+    command: ["listener"]
+    environment:
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
+      - QUEUE_URL=${QUEUE_URL:-redis://redis:6379}
+      - DATABASE_URL=${DATABASE_URL:-sqlite:///data/app.db}
+    volumes:
+      - ./data:/app/data
+      - ./logs:/app/logs
+    restart: unless-stopped
+    depends_on:
+      - app
+      - redis
+    networks:
+      - app-network
+
+  redis:
+    image: redis:7-alpine
+    container_name: coursera-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    restart: unless-stopped
+    networks:
+      - app-network
+
+networks:
+  app-network:
+    driver: bridge
+
+volumes:
+  redis-data:

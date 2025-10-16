@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: coursera-config
+  labels:
+    app: coursera
+data:
+  log_level: "INFO"
+  scheduler_interval: "3600"
+  app_env: "production"
